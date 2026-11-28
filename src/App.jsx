@@ -11,6 +11,7 @@ import ScreeningGrid from "./components/ScreeningGrid";
 import ProgressReports from "./components/ProgressReports";
 import SelStudio from "./components/SelStudio";
 import PdfDiffHighlighter from "./components/PdfDiffHighlighter";
+import ReportsInsights from "./components/ReportsInsights";
 import ParentPortal from "./components/ParentPortal";
 import SettingsPanel from "./components/SettingsPanel";
 import IepPlanner from "./components/IepPlanner";
@@ -181,6 +182,8 @@ export default function App() {
         return { title: "Social-Emotional Studio", subtitle: "Focus strategies & personal observations" };
       case "pdf-diff":
         return { title: "PDF Diff Highlighter", subtitle: "Compare two PDF versions & highlight changes in yellow" };
+      case "insights":
+        return { title: "Ariel's Insights & Reports", subtitle: "Timeliness, caseload momentum & encouraging highlights" };
       case "settings":
         return { title: "Settings & Cloud Sync", subtitle: "Configure Google Cloud client credentials" };
       default:
@@ -407,6 +410,26 @@ export default function App() {
                 />
               )}
               {activeTab === "pdf-diff" && <PdfDiffHighlighter />}
+              {activeTab === "insights" && (
+                <ReportsInsights
+                  students={students}
+                  screenings={screenings}
+                  lastSyncedAt={lastSyncedAt}
+                  interactiveChecklistMode={storeState.interactiveChecklistMode}
+                  onNavigate={(tab) => {
+                    if (!isDriveConnected && EDITABLE_TABS.has(tab)) {
+                      pendingReturnHashRef.current = buildUrlHash(tab);
+                      store.updateState({
+                        toastMessage: "Google Drive is disconnected. Connect Google Drive before editing student records.",
+                        toastType: "warning",
+                      });
+                      return;
+                    }
+                    setFocusedEntityId(null);
+                    store.updateState({ activeTab: tab, isParentMode: false });
+                  }}
+                />
+              )}
               {activeTab === "settings" && (
                 <SettingsPanel
                   clientId={clientId}

@@ -2,22 +2,21 @@
    Aegis Gifted Tracker - Sidebar Component
    ========================================== */
 
-import React from "react";
-import { 
-  LayoutDashboard, 
-  Users, 
-  CheckSquare, 
-  FileText, 
-  Heart, 
-  Settings, 
-  Lock, 
+import {
+  LayoutDashboard,
+  Users,
+  CheckSquare,
+  FileText,
+  Heart,
+  Settings,
+  Lock,
   Unlock,
   Sparkles,
   Sun,
   Moon,
-  ClipboardList,
   FileSignature,
-  Highlighter
+  Highlighter,
+  BarChart3
 } from "lucide-react";
 import { calculateTimelines } from "../utils/studentStore";
 
@@ -111,25 +110,36 @@ export default function Sidebar({ activeTab, setActiveTab, isParentMode, setIsPa
         })}
       </nav>
 
-      {/* Sidebar Footer (Theme Toggle & Parent Mode Simulation Toggle) */}
+      {/* Sidebar Footer (Parent Mode Simulation, Insights & Theme Toggle) */}
       <div className="sidebar-footer">
-        {/* Parent Portal Simulator Link */}
-        <div 
-          className={`nav-item ${isParentMode ? "active" : ""}`}
-          style={{ 
-            marginBottom: "12px", 
-            border: "1px dashed var(--accent-purple)",
-            backgroundColor: isParentMode ? "var(--accent-purple-light)" : "transparent"
-          }}
-          onClick={() => {
-            setIsParentMode(!isParentMode);
-            setActiveTab("dashboard"); // Redirect to dashboard which will render simulated view
-          }}
-        >
-          {isParentMode ? <Unlock size={18} color="var(--accent-purple)" /> : <Lock size={18} color="var(--text-muted)" />}
-          <span style={{ fontSize: "13px", fontWeight: "600" }}>
-            {isParentMode ? "Exit Parent View" : "Simulate Parent Portal"}
-          </span>
+        <div className="sidebar-footer-actions">
+          {/* Parent Portal Simulator Link */}
+          <button
+            type="button"
+            className={`sidebar-footer-tile ${isParentMode ? "active-purple" : ""}`}
+            onClick={() => {
+              setIsParentMode(!isParentMode);
+              setActiveTab("dashboard"); // Redirect to dashboard which will render simulated view
+            }}
+            title={isParentMode ? "Exit Parent Portal simulation" : "Preview the Parent Portal view"}
+          >
+            {isParentMode ? <Unlock size={16} color="var(--accent-purple)" /> : <Lock size={16} color="var(--text-muted)" />}
+            <span>{isParentMode ? "Exit Parent" : "Simulate Parent Portal"}</span>
+          </button>
+
+          {/* Ariel's Insights & Reports Link */}
+          <button
+            type="button"
+            className={`sidebar-footer-tile insights-tile ${!isParentMode && activeTab === "insights" ? "active-emerald" : ""}`}
+            onClick={() => {
+              setIsParentMode(false);
+              setActiveTab("insights");
+            }}
+            title="View your timeliness, caseload momentum & app insights"
+          >
+            <BarChart3 size={16} color={!isParentMode && activeTab === "insights" ? "var(--accent-emerald)" : "var(--accent-purple)"} />
+            <span>My Insights</span>
+          </button>
         </div>
 
         {/* Theme Selector */}

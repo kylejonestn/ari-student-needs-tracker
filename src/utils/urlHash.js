@@ -10,6 +10,7 @@ export const VALID_TABS = new Set([
   "progress",
   "sel",
   "pdf-diff",
+  "insights",
   "settings",
 ]);
 
