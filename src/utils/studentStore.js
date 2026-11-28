@@ -533,6 +533,26 @@ export const calculateTimelines = (student, isScreening = false) => {
         }
       }
 
+      // 1b. Teacher Checklist (15 calendar days before) - applies to both IEP and Re-eval!
+      const isTeacherChecklistDone = student.isReeval
+        ? (student.iepPreVocDispatched && student.iepTeacherChecklistSent && student.reevalTeacherSurveyReturned)
+        : (student.iepPreVocDispatched && student.iepTeacherChecklistSent);
+      if (!isTeacherChecklistDone) {
+        const teacherCheckDue = addDays(mDate, -(deadlines.iepTeacherChecklist || 15));
+        const teacherCheckDays = getDaysRemaining(teacherCheckDue);
+        timelines.push({
+          type: "IEP Teacher Checklist",
+          label: "Teacher Checklist & Pre-Voc",
+          desc: student.isReeval
+            ? "Dispatch Pre-Voc & general ed teacher feedback checklists and collect Teacher Re-eval Survey (15 days prior)."
+            : "Dispatch Pre-Voc and general education teacher feedback checklists (15 days prior).",
+          dueDate: teacherCheckDue,
+          daysRemaining: teacherCheckDays,
+          status: teacherCheckDays <= 0 ? "overdue" : teacherCheckDays <= 3 ? "warning" : "on-track",
+          mandatory: false
+        });
+      }
+
       // 2. Data Mining Checklist (7 days before) - CRITICAL: applies to both IEP and Re-eval!
       if (!student.iepDataMiningCompleted) {
         const mineDue = addSchoolDays(mDate, -deadlines.iepDataGathering);

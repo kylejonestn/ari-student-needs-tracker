@@ -611,6 +611,30 @@ button, input, select, textarea {
   color: white;
 }
 
+.nudge-btn-emerald {
+  background-color: #059669;
+  border-color: #059669;
+  color: #ffffff;
+}
+
+.nudge-btn-emerald:hover {
+  background-color: #047857;
+  border-color: #047857;
+  color: #ffffff;
+}
+
+.nudge-btn-purple {
+  background-color: #4f46e5;
+  border-color: #4f46e5;
+  color: #ffffff;
+}
+
+.nudge-btn-purple:hover {
+  background-color: #4338ca;
+  border-color: #4338ca;
+  color: #ffffff;
+}
+
 /* Forms and Inputs */
 .form-group {
   display: flex;
@@ -669,6 +693,35 @@ button, input, select, textarea {
 .btn-primary:hover {
   background-color: #4f46e5;
   box-shadow: var(--shadow-glow);
+}
+
+[data-theme="dark"] .btn-primary {
+  background-color: #4f46e5;
+  color: #ffffff;
+}
+
+[data-theme="dark"] .btn-primary:hover {
+  background-color: #4338ca;
+}
+
+.btn-emerald {
+  background-color: #059669;
+  color: #ffffff;
+  box-shadow: var(--shadow-sm);
+}
+
+.btn-emerald:hover {
+  background-color: #047857;
+}
+
+.btn-rose {
+  background-color: #e11d48;
+  color: #ffffff;
+  box-shadow: var(--shadow-sm);
+}
+
+.btn-rose:hover {
+  background-color: #be123c;
 }
 
 .btn-secondary {
@@ -1133,9 +1186,9 @@ button, input, select, textarea {
 
 .pizza-tracker-line-progress {
   position: absolute;
-  top: 14px;
-  left: 32px;
-  height: 4px;
+  top: 0;
+  left: 0;
+  height: 100%;
   background-color: var(--accent-purple);
   transform: none;
   z-index: 2;
@@ -1390,6 +1443,66 @@ button, input, select, textarea {
     width: 100%;
     justify-content: center;
   }
+}
+
+.timeline-card-checkbox:focus-visible {
+  outline: 2px solid var(--accent-purple);
+  outline-offset: 2px;
+}
+
+.teacher-subcheck-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0 8px;
+}
+
+.teacher-subcheck-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 32px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-primary);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-heading);
+  cursor: pointer;
+  user-select: none;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.teacher-subcheck-pill:hover {
+  border-color: var(--accent-purple);
+}
+
+.teacher-subcheck-pill:has(.teacher-subcheck-input:checked) {
+  border-color: var(--accent-emerald);
+  background: rgba(16, 185, 129, 0.1);
+  color: var(--accent-emerald);
+}
+
+.teacher-subcheck-input {
+  accent-color: var(--accent-emerald);
+  inline-size: 1.1em;
+  aspect-ratio: 1;
+  margin: 0;
+  cursor: pointer;
+}
+
+.teacher-subcheck-input:focus-visible {
+  outline: 2px solid var(--accent-purple);
+  outline-offset: 2px;
+}
+
+.teacher-subcheck-count {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-left: 2px;
 }
 
 

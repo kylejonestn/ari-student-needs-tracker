@@ -45,12 +45,18 @@ const phases = [
   "Pending Discontinuation"
 ];
 
-export default function ScreeningGrid({ screenings, addScreening, updateScreening, placeStudent }) {
+export default function ScreeningGrid({ screenings, addScreening, updateScreening, placeStudent, urlItemId, onUrlItemChange }) {
   const activeScreenings = (screenings || []).filter(s => !s.deleted && s.status !== "Archived" && s.status !== "Placed");
 
   // Read initial selection from store if present
   const globalSelectedId = store.getState().selectedScreeningId;
-  const [selectedScreenId, setSelectedScreenId] = useState(globalSelectedId || activeScreenings[0]?.id || "");
+  const [selectedScreenId, setSelectedScreenId] = useState(urlItemId || globalSelectedId || activeScreenings[0]?.id || "");
+
+  useEffect(() => {
+    if (urlItemId && activeScreenings.some(s => s.id === urlItemId)) {
+      setSelectedScreenId(urlItemId);
+    }
+  }, [urlItemId, activeScreenings]);
   const [showAddReferral, setShowAddReferral] = useState(false);
   
   // Referral Form State
@@ -1014,8 +1020,7 @@ export default function ScreeningGrid({ screenings, addScreening, updateScreenin
               <div>
                 {screeningScore >= 20 && performancePts >= 10 && creativityPts >= 10 ? (
                   <button 
-                    className="btn btn-primary"
-                    style={{ backgroundColor: "var(--accent-emerald)" }}
+                    className="btn btn-emerald"
                     onClick={() => advanceStatusForStudent(student, "Informed Consent")}
                   >
                     Pass to Informed Consent
@@ -1234,8 +1239,7 @@ export default function ScreeningGrid({ screenings, addScreening, updateScreenin
                 </div>
                 {totalPoints >= 50 && cognitionPts > 0 && performancePts > 0 && creativityPts > 0 && student.psychIqScore >= 123 ? (
                   <button 
-                    className="btn btn-primary"
-                    style={{ backgroundColor: "var(--accent-emerald)" }}
+                    className="btn btn-emerald"
                     onClick={() => handleFinalizePlacementForStudent(student)}
                   >
                     ✔ Finalize Placement (Add to Active Directory)
@@ -1279,8 +1283,8 @@ export default function ScreeningGrid({ screenings, addScreening, updateScreenin
               </label>
             </div>
             <button 
-              className="btn btn-primary"
-              style={{ backgroundColor: "var(--accent-rose)", width: "100%" }}
+              className="btn btn-rose"
+              style={{ width: "100%" }}
               disabled={!student.discontinuationPWNMailDate || !student.discontinuationCumeFileDate}
               onClick={() => handleArchiveCaseForStudent(student)}
             >
@@ -1357,6 +1361,7 @@ const meet = new Date(activeScreening.meetingDate + "T00:00:00");
                 value={selectedScreenId} 
                 onChange={(e) => {
                   setSelectedScreenId(e.target.value);
+                  onUrlItemChange?.(e.target.value || null);
                   store.updateState({ selectedScreeningId: e.target.value });
                 }}
                 style={{ minWidth: "200px" }}

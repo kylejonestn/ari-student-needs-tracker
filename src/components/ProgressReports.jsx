@@ -6,9 +6,15 @@ import React, { useState } from "react";
 import { store, getTodayISO } from "../utils/studentStore";
 import { FileText, Save, CheckCircle, Download, FileSpreadsheet } from "lucide-react";
 
-export default function ProgressReports({ students, saveProgressReport }) {
-  const [selectedStudentId, setSelectedStudentId] = useState(students[0]?.id || "");
+export default function ProgressReports({ students, saveProgressReport, urlItemId, onUrlItemChange }) {
+  const [selectedStudentId, setSelectedStudentId] = useState(urlItemId || students[0]?.id || "");
   const [quarter, setQuarter] = useState("Q4"); // Default current quarter (May 2026 is Q4!)
+
+  React.useEffect(() => {
+    if (urlItemId && students.some(s => s.id === urlItemId)) {
+      setSelectedStudentId(urlItemId);
+    }
+  }, [urlItemId, students]);
 
   // Sync with global store selection changes (e.g. clicked on dashboard link)
   React.useEffect(() => {
@@ -220,6 +226,7 @@ export default function ProgressReports({ students, saveProgressReport }) {
   const handleStudentChange = (newId) => {
     handleSave();
     setSelectedStudentId(newId);
+    onUrlItemChange?.(newId || null);
   };
 
   const handleQuarterChange = (newQuarter) => {

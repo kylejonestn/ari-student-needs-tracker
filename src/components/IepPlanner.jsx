@@ -2,7 +2,7 @@
    Aegis Gifted Tracker - IEP Planner Component
    ========================================== */
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { store, addDays, addSchoolDays, getDaysRemaining, getTodayISO, DEFAULT_DEADLINES } from "../utils/studentStore";
 import { 
   Calendar, 
@@ -138,9 +138,70 @@ const getReevalStageIndex = (student) => {
   return 13; // Completed everything
 };
 
-export default function IepPlanner({ students = [], updateStudent }) {
-  const [expandedStudentId, setExpandedStudentId] = useState(null);
+const launchConfetti = () => {
+  if (typeof document === "undefined") return;
+  const canvas = document.createElement("canvas");
+  canvas.style.position = "fixed";
+  canvas.style.inset = "0";
+  canvas.style.width = "100vw";
+  canvas.style.height = "100vh";
+  canvas.style.pointerEvents = "none";
+  canvas.style.zIndex = "9999";
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  document.body.appendChild(canvas);
+
+  const ctx = canvas.getContext("2d");
+  const colors = ["#10b981", "#6366f1", "#f59e0b", "#ec4899", "#3b82f6", "#eab308"];
+  const particles = Array.from({ length: 85 }, () => ({
+    x: canvas.width * (0.2 + Math.random() * 0.6),
+    y: canvas.height * 0.45,
+    vx: (Math.random() - 0.5) * 14,
+    vy: -Math.random() * 14 - 4,
+    size: 6 + Math.random() * 6,
+    color: colors[Math.floor(Math.random() * colors.length)],
+    rotation: Math.random() * Math.PI * 2,
+    vr: (Math.random() - 0.5) * 0.25,
+  }));
+
+  let frame = 0;
+  const maxFrames = 130;
+  const tick = () => {
+    frame++;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const alpha = frame > maxFrames - 30 ? Math.max(0, (maxFrames - frame) / 30) : 1;
+    ctx.globalAlpha = alpha;
+    for (const p of particles) {
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += 0.38;
+      p.vx *= 0.99;
+      p.rotation += p.vr;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rotation);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size * 0.55);
+      ctx.restore();
+    }
+    if (frame < maxFrames) {
+      requestAnimationFrame(tick);
+    } else {
+      canvas.remove();
+    }
+  };
+  requestAnimationFrame(tick);
+};
+
+export default function IepPlanner({ students = [], updateStudent, urlItemId, onUrlItemChange }) {
+  const [expandedStudentId, setExpandedStudentId] = useState(urlItemId || null);
   const [selectedStepIndexByStudent, setSelectedStepIndexByStudent] = useState({});
+
+  useEffect(() => {
+    if (urlItemId !== undefined) {
+      setExpandedStudentId(urlItemId || null);
+    }
+  }, [urlItemId]);
   
   // Observation state for Re-eval Observation step
   const [obsNoteText, setObsNoteText] = useState("");
@@ -218,16 +279,6 @@ export default function IepPlanner({ students = [], updateStudent }) {
     
     updateStudent(student.id, {
       reevalDueDate: newReevalDueDate,
-      reevalMeetingDate: "",
-      reevalInvitationSentDate: "",
-      reevalParentSurveyDispatched: false,
-      reevalParentSurveyReturned: false,
-      reevalTeacherSurveyDispatched: false,
-      reevalTeacherSurveyReturned: false,
-      reevalSelfSurveyCompleted: false,
-      reevalDirectObservationCompleted: false,
-      reevalDirectObservationDate: "",
-      reevalPsychologistHandoffDate: "",
       reevalMeetingCompleted: true
     });
 
@@ -1064,7 +1115,11 @@ export default function IepPlanner({ students = [], updateStudent }) {
                 <input 
                   type="checkbox"
                   checked={!!student.iepPhysicalFileCompleted}
-                  onChange={(e) => updateStudent(student.id, { iepPhysicalFileCompleted: e.target.checked })}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    updateStudent(student.id, { iepPhysicalFileCompleted: checked });
+                    if (checked) launchConfetti();
+                  }}
                   style={{ width: "16px", height: "16px" }}
                 />
                 <strong style={{ fontSize: "13px" }}>Update Physical SPED File</strong>
@@ -1336,13 +1391,30 @@ export default function IepPlanner({ students = [], updateStudent }) {
               </h5>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px", alignItems: "center" }}>
                 <div>
-                  <button 
-                    className="btn btn-primary" 
-                    style={{ width: "100%", padding: "10px", display: "flex", alignItems: "center", justifyContent: "center", gap: "8px" }}
-                    onClick={() => handleCompleteReeval(student)}
-                  >
-                    Conclude Re-evaluation
-                  </button>
+                  {student.reevalMeetingCompleted ? (
+                    <div
+                      style={{
+                        width: "100%",
+                        padding: "10px 12px",
+                        borderRadius: "var(--radius-sm)",
+                        backgroundColor: "var(--accent-emerald-light)",
+                        color: "var(--accent-emerald)",
+                        fontSize: "12px",
+                        fontWeight: "700",
+                        textAlign: "center",
+                      }}
+                    >
+                      ✔ Re-evaluation Concluded (Next: {student.reevalDueDate || "Calendared"})
+                    </div>
+                  ) : (
+                    <button 
+                      className="btn btn-primary" 
+                      style={{ width: "100%", padding: "10px", display: "flex", alignItems: "center", justifyContent: "center", gap: "8px" }}
+                      onClick={() => handleCompleteReeval(student)}
+                    >
+                      Conclude Re-evaluation
+                    </button>
+                  )}
                 </div>
                 <div style={{ fontSize: "11px", color: "var(--text-muted)", display: "flex", flexDirection: "column", gap: "2px" }}>
                   <div style={{ color: student.reevalDirectObservationCompleted ? "var(--accent-emerald)" : "var(--accent-rose)" }}>
@@ -1426,8 +1498,8 @@ export default function IepPlanner({ students = [], updateStudent }) {
           const currentStageIndex = student.isReeval ? getReevalStageIndex(student) : getIepStageIndex(student);
           const warnings = getIepWarnings(student);
           
-          // Compute progress percentage
-          const progressPercent = (currentStageIndex / (currentStages.length - 1)) * 100;
+          // Compute progress percentage (clamped at 100% so completed line stops at final checkpoint)
+          const progressPercent = Math.min(100, (currentStageIndex / (currentStages.length - 1)) * 100);
 
           // Get selected step index in panel
           const maxStepIndex = currentStages.length - 1;
@@ -1535,7 +1607,9 @@ export default function IepPlanner({ students = [], updateStudent }) {
                   <button 
                     className="timeline-card-expand-btn"
                     onClick={() => {
-                      setExpandedStudentId(isExpanded ? null : student.id);
+                      const nextId = isExpanded ? null : student.id;
+                      setExpandedStudentId(nextId);
+                      onUrlItemChange?.(nextId);
                       if (!isExpanded) {
                         setSelectedStepIndexByStudent(prev => ({
                           ...prev,
@@ -1578,14 +1652,22 @@ export default function IepPlanner({ students = [], updateStudent }) {
               {/* Card Body - Horizontal Stepper */}
               <div className="pizza-tracker-wrapper">
                   <div className="pizza-tracker-container">
-                  <div className="pizza-tracker-line-bg" />
-                  <div 
-                    className="pizza-tracker-line-progress" 
-                    style={{ 
-                      width: `calc(${progressPercent}% - 0px)`,
-                      backgroundColor: currentStageIndex >= currentStages.length ? "var(--accent-emerald)" : "var(--accent-purple)" 
+                  <div
+                    className="pizza-tracker-line-bg"
+                    style={{
+                      left: `calc(16px + (100% - 32px) / ${currentStages.length * 2})`,
+                      right: "auto",
+                      width: `calc((100% - 32px) * ${currentStages.length - 1} / ${currentStages.length})`,
                     }}
-                  />
+                  >
+                    <div
+                      className="pizza-tracker-line-progress"
+                      style={{
+                        width: `${progressPercent}%`,
+                        backgroundColor: currentStageIndex >= currentStages.length ? "var(--accent-emerald)" : "var(--accent-purple)",
+                      }}
+                    />
+                  </div>
                   
                   {currentStages.map((stage, idx) => {
                     const isCompleted = idx < currentStageIndex;
@@ -1702,6 +1784,7 @@ export default function IepPlanner({ students = [], updateStudent }) {
                         onClick={() => {
                           setSelectedStepIndexByStudent(prev => ({ ...prev, [student.id]: idx }));
                           setExpandedStudentId(student.id);
+                          onUrlItemChange?.(student.id);
                         }}
                       >
                         <div className="pizza-tracker-dot" style={{

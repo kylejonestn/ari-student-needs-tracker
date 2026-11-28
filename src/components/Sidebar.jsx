@@ -16,7 +16,8 @@ import {
   Sun,
   Moon,
   ClipboardList,
-  FileSignature
+  FileSignature,
+  Highlighter
 } from "lucide-react";
 import { calculateTimelines } from "../utils/studentStore";
 
@@ -29,6 +30,7 @@ export default function Sidebar({ activeTab, setActiveTab, isParentMode, setIsPa
     { id: "iep", label: "IEP Timeline", icon: FileSignature },
     { id: "progress", label: "Progress Reports", icon: FileText },
     { id: "sel", label: "SEL Studio", icon: Heart },
+    { id: "pdf-diff", label: "PDF Highlighter", icon: Highlighter },
     { id: "settings", label: "Settings & Cloud", icon: Settings },
   ];
 

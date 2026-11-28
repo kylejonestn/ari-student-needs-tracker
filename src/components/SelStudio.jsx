@@ -2,14 +2,20 @@
    Aegis Gifted Tracker - SelStudio Component
    ========================================== */
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { SEL_STRATEGY_TEMPLATES } from "../utils/mockData";
 import { Heart, Plus, BookOpen, AlertCircle, Sparkles } from "lucide-react";
 
-export default function SelStudio({ students, updateStudent, addSelLog }) {
-  const [selectedStudentId, setSelectedStudentId] = useState(students[0]?.id || "");
+export default function SelStudio({ students, updateStudent, addSelLog, urlItemId, onUrlItemChange }) {
+  const [selectedStudentId, setSelectedStudentId] = useState(urlItemId || students[0]?.id || "");
   const [newLogText, setNewLogText] = useState("");
   const [showAddLogMsg, setShowAddLogMsg] = useState(false);
+
+  useEffect(() => {
+    if (urlItemId && students.some(s => s.id === urlItemId)) {
+      setSelectedStudentId(urlItemId);
+    }
+  }, [urlItemId, students]);
 
   const activeStudent = students.find(s => s.id === selectedStudentId);
 
@@ -67,7 +73,10 @@ export default function SelStudio({ students, updateStudent, addSelLog }) {
           <select 
             className="select-field" 
             value={selectedStudentId} 
-            onChange={(e) => setSelectedStudentId(e.target.value)}
+            onChange={(e) => {
+              setSelectedStudentId(e.target.value);
+              onUrlItemChange?.(e.target.value || null);
+            }}
           >
             {students.filter(s => !s.deleted && s.status === "Active").map(s => (
               <option key={s.id} value={s.id}>{s.name} ({s.grade})</option>

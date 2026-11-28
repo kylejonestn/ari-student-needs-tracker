@@ -2,7 +2,7 @@
    Aegis Gifted Tracker - Students Component
    ========================================== */
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Search, Plus, UserPlus, BookOpen, Edit2, Check, FileText, ClipboardList, FileSpreadsheet, Upload, ArrowRight, Info, AlertCircle, Trash2, ArrowUpCircle, UserCheck, Archive, X, RefreshCw, Cloud, MessageSquare, ChevronDown, ChevronUp, StickyNote, ArrowUpDown, Download } from "lucide-react";
 import { guessTeacherEmail, store, normalizeToISODate, getDaysRemaining, addDays, getTodayISO } from "../utils/studentStore";
 
@@ -14,10 +14,21 @@ export default function Students({
   teacherEmails = {},
   bulkUpdateStudents,
   bulkDeleteStudents,
-  bulkPromoteStudents
+  bulkPromoteStudents,
+  urlItemId,
+  onUrlItemChange
 }) {
   const [searchTerm, setSearchTerm] = useState("");
-  const [selectedStudent, setSelectedStudent] = useState(null);
+  const [selectedStudent, setSelectedStudent] = useState(() => (urlItemId ? students.find(s => s.id === urlItemId) || null : null));
+
+  useEffect(() => {
+    if (!urlItemId) {
+      setSelectedStudent(null);
+      return;
+    }
+    const match = students.find(s => s.id === urlItemId);
+    if (match) setSelectedStudent(match);
+  }, [urlItemId, students]);
   const [showAddForm, setShowAddForm] = useState(false);
   
   // Bulk Selection and Dialog State
@@ -728,6 +739,7 @@ export default function Students({
                 } else {
                   // Normal mode: open student profile
                   setSelectedStudent(student);
+                  onUrlItemChange?.(student.id);
                 }
               }}
               style={{
@@ -821,6 +833,7 @@ export default function Students({
                     );
                   } else {
                     setSelectedStudent(student);
+                  onUrlItemChange?.(student.id);
                   }
                 }}
               >
@@ -905,7 +918,7 @@ export default function Students({
               <button 
                 type="button"
                 className="btn btn-primary" 
-                style={{ padding: "6px 10px", fontSize: "11px", display: "flex", alignItems: "center", gap: "4px", backgroundColor: "var(--accent-purple)" }}
+                style={{ padding: "6px 10px", fontSize: "11px", display: "flex", alignItems: "center", gap: "4px" }}
                 onClick={() => setShowPromoteConfirm(true)}
               >
                 <ArrowUpCircle size={14} />
@@ -1046,8 +1059,8 @@ export default function Students({
                 Cancel
               </button>
               <button 
-                className="btn btn-primary" 
-                style={{ padding: "6px 12px", fontSize: "12px", backgroundColor: "var(--accent-rose)" }} 
+                className="btn btn-rose" 
+                style={{ padding: "6px 12px", fontSize: "12px" }} 
                 onClick={() => {
                   bulkDeleteStudents(selectedIds);
                   setSelectedIds([]);
@@ -1089,7 +1102,7 @@ export default function Students({
               </button>
               <button 
                 className="btn btn-primary" 
-                style={{ padding: "6px 12px", fontSize: "12px", backgroundColor: "var(--accent-purple)" }} 
+                style={{ padding: "6px 12px", fontSize: "12px" }} 
                 onClick={() => {
                   bulkPromoteStudents(selectedIds);
                   setSelectedIds([]);
@@ -1131,7 +1144,7 @@ export default function Students({
                 <h2 style={{ fontSize: "20px" }}>{selectedStudent.name}</h2>
                 <p style={{ fontSize: "13px", color: "var(--text-muted)" }}>Active Profile • {selectedStudent.grade} Grade • Blackman Middle</p>
               </div>
-              <button className="btn btn-secondary" style={{ padding: "4px 8px" }} onClick={() => setSelectedStudent(null)}>Close</button>
+              <button className="btn btn-secondary" style={{ padding: "4px 8px" }} onClick={() => { setSelectedStudent(null); onUrlItemChange?.(null); }}>Close</button>
             </div>
 
             <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>

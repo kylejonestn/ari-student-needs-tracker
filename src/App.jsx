@@ -2,7 +2,7 @@
    Aegis Gifted Tracker - Main App Assembler
    ========================================== */
 
-import React, { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import { store } from "./utils/studentStore";
 import Sidebar from "./components/Sidebar";
 import Dashboard from "./components/Dashboard";
@@ -10,21 +10,36 @@ import Students from "./components/Students";
 import ScreeningGrid from "./components/ScreeningGrid";
 import ProgressReports from "./components/ProgressReports";
 import SelStudio from "./components/SelStudio";
+import PdfDiffHighlighter from "./components/PdfDiffHighlighter";
 import ParentPortal from "./components/ParentPortal";
 import SettingsPanel from "./components/SettingsPanel";
 import IepPlanner from "./components/IepPlanner";
 import SyncConflictModal from "./components/SyncConflictModal";
+import { EDITABLE_TABS, parseUrlHash, buildUrlHash } from "./utils/urlHash";
 import { Cloud, CloudOff, RefreshCw, Check, AlertCircle, X } from "lucide-react";
 
 export default function App() {
   const [storeState, setStoreState] = useState(store.getState());
+  const [focusedEntityId, setFocusedEntityId] = useState(() => {
+    const { tab, itemId } = parseUrlHash(window.location.hash);
+    if (EDITABLE_TABS.has(tab) && !store.isTokenValid()) return null;
+    return itemId;
+  });
+  const pendingReturnHashRef = useRef(
+    (() => {
+      const { tab, itemId } = parseUrlHash(window.location.hash);
+      if (EDITABLE_TABS.has(tab) && !store.isTokenValid()) {
+        return window.location.hash || buildUrlHash(tab, itemId);
+      }
+      return null;
+    })()
+  );
 
   const {
     theme,
     clientId,
     syncStatus,
     syncError,
-    conflicts,
     students,
     screenings,
     activeTab,
@@ -41,10 +56,35 @@ export default function App() {
     toastQuarter
   } = storeState;
 
-  // Bind store listener
+  const isDriveConnected = Boolean(accessToken) && syncStatus !== "disconnected" && syncStatus !== "error";
+
+  // Bind store listener + guard editable screens on Drive disconnect/reconnect
   useEffect(() => {
+    const initial = parseUrlHash(window.location.hash);
+    if (EDITABLE_TABS.has(initial.tab) && !store.isTokenValid()) {
+      store.updateState({ activeTab: "dashboard" });
+      window.history.replaceState(null, "", "#dashboard");
+    } else if (window.location.hash) {
+      store.updateState({ activeTab: initial.tab });
+    }
+
     const unsubscribe = store.subscribe((newState) => {
       setStoreState(newState);
+      const connectedNow = Boolean(newState.accessToken && newState.tokenExpiry && Date.now() < newState.tokenExpiry);
+      if (connectedNow) {
+        if (pendingReturnHashRef.current) {
+          const { tab, itemId } = parseUrlHash(pendingReturnHashRef.current);
+          pendingReturnHashRef.current = null;
+          setFocusedEntityId(itemId);
+          store.updateState({ activeTab: tab });
+          window.history.replaceState(null, "", buildUrlHash(tab, itemId));
+        }
+      } else if (newState.syncStatus !== "connecting" && EDITABLE_TABS.has(newState.activeTab)) {
+        pendingReturnHashRef.current = buildUrlHash(newState.activeTab);
+        setFocusedEntityId(null);
+        store.updateState({ activeTab: "dashboard" });
+        window.history.replaceState(null, "", "#dashboard");
+      }
     });
     return () => unsubscribe();
   }, []);
@@ -55,6 +95,34 @@ export default function App() {
       store.updateState({ activeTab: "iep" });
     }
   }, [activeTab]);
+
+  // Listen to browser hashchange (back/forward or pasted anchor links)
+  useEffect(() => {
+    const applyHashFromLocation = () => {
+      const { tab, itemId } = parseUrlHash(window.location.hash);
+      if (EDITABLE_TABS.has(tab) && !store.isTokenValid()) {
+        pendingReturnHashRef.current = window.location.hash || buildUrlHash(tab, itemId);
+        setFocusedEntityId(null);
+        store.updateState({ activeTab: "dashboard" });
+        window.history.replaceState(null, "", "#dashboard");
+        return;
+      }
+      store.updateState({ activeTab: tab });
+      setFocusedEntityId(itemId);
+    };
+
+    window.addEventListener("hashchange", applyHashFromLocation);
+    return () => window.removeEventListener("hashchange", applyHashFromLocation);
+  }, []);
+
+  // Keep URL hash in sync with activeTab & focusedEntityId
+  useEffect(() => {
+    if (!isDriveConnected && EDITABLE_TABS.has(activeTab)) return;
+    const nextHash = buildUrlHash(activeTab, focusedEntityId);
+    if (window.location.hash !== nextHash) {
+      window.history.replaceState(null, "", nextHash);
+    }
+  }, [activeTab, focusedEntityId, isDriveConnected]);
 
   const toastTimeoutRef = useRef(null);
   const isToastHoveredRef = useRef(false);
@@ -111,6 +179,8 @@ export default function App() {
         return { title: "Progress Reports Writer", subtitle: "Quarterly IEP goal indicators & narratives" };
       case "sel":
         return { title: "Social-Emotional Studio", subtitle: "Focus strategies & personal observations" };
+      case "pdf-diff":
+        return { title: "PDF Diff Highlighter", subtitle: "Compare two PDF versions & highlight changes in yellow" };
       case "settings":
         return { title: "Settings & Cloud Sync", subtitle: "Configure Google Cloud client credentials" };
       default:
@@ -205,7 +275,18 @@ export default function App() {
       {/* 1. Left Navigation Sidebar */}
       <Sidebar
         activeTab={activeTab}
-        setActiveTab={(tab) => store.updateState({ activeTab: tab })}
+        setActiveTab={(tab) => {
+          if (!isDriveConnected && EDITABLE_TABS.has(tab)) {
+            pendingReturnHashRef.current = buildUrlHash(tab);
+            store.updateState({
+              toastMessage: "Google Drive is disconnected. Connect Google Drive before editing student records.",
+              toastType: "warning",
+            });
+            return;
+          }
+          setFocusedEntityId(null);
+          store.updateState({ activeTab: tab });
+        }}
         isParentMode={isParentMode}
         setIsParentMode={(pm) => store.updateState({ isParentMode: pm })}
         theme={theme}
@@ -230,6 +311,34 @@ export default function App() {
 
         {/* Dynamic Content scroll body */}
         <main className="content-body">
+          {!isParentMode && !isDriveConnected && syncStatus !== "connecting" && (
+            <div
+              className="glass-panel hide-print"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                flexWrap: "wrap",
+                gap: "12px",
+                marginBottom: "20px",
+                padding: "14px 18px",
+                borderColor: "var(--accent-amber)",
+                backgroundColor: "var(--accent-amber-light)",
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                <CloudOff size={18} color="var(--accent-amber)" />
+                <span style={{ fontSize: "13px", fontWeight: "600", color: "var(--text-heading)" }}>
+                  Google Drive is disconnected. Connect Google Drive to open or edit student profiles.
+                </span>
+              </div>
+              <button type="button" className="btn btn-primary" style={{ padding: "7px 14px", fontSize: "12px" }} onClick={handleConnectClick}>
+                <Cloud size={14} />
+                Connect Google Drive
+              </button>
+            </div>
+          )}
+
           {/* Conditionally render simulated parent portal */}
           {isParentMode ? (
             <ParentPortal 
@@ -258,6 +367,8 @@ export default function App() {
                   bulkUpdateStudents={(ids, fields) => store.bulkUpdateStudents(ids, fields)}
                   bulkDeleteStudents={(ids) => store.bulkDeleteStudents(ids)}
                   bulkPromoteStudents={(ids) => store.bulkPromoteStudents(ids)}
+                  urlItemId={focusedEntityId}
+                  onUrlItemChange={setFocusedEntityId}
                 />
               )}
               {activeTab === "screening" && (
@@ -266,18 +377,24 @@ export default function App() {
                   addScreening={(cand) => store.addScreening(cand)}
                   updateScreening={(id, fields) => store.updateScreening(id, fields)}
                   placeStudent={(id, accoms) => store.placeStudent(id, accoms)}
+                  urlItemId={focusedEntityId}
+                  onUrlItemChange={setFocusedEntityId}
                 />
               )}
               {activeTab === "iep" && (
                 <IepPlanner
                   students={students}
                   updateStudent={(id, fields) => store.updateStudent(id, fields)}
+                  urlItemId={focusedEntityId}
+                  onUrlItemChange={setFocusedEntityId}
                 />
               )}
               {activeTab === "progress" && (
                 <ProgressReports
                   students={students}
                   saveProgressReport={(id, report) => store.saveProgressReport(id, report)}
+                  urlItemId={focusedEntityId}
+                  onUrlItemChange={setFocusedEntityId}
                 />
               )}
               {activeTab === "sel" && (
@@ -285,8 +402,11 @@ export default function App() {
                   students={students}
                   updateStudent={(id, fields) => store.updateStudent(id, fields)}
                   addSelLog={(id, note) => store.addSelLog(id, note)}
+                  urlItemId={focusedEntityId}
+                  onUrlItemChange={setFocusedEntityId}
                 />
               )}
+              {activeTab === "pdf-diff" && <PdfDiffHighlighter />}
               {activeTab === "settings" && (
                 <SettingsPanel
                   clientId={clientId}

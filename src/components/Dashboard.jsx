@@ -30,6 +30,7 @@ import {
   RefreshCw,
   Info,
   Check,
+  Minus,
   RotateCcw,
   X,
   ArrowUpRight
@@ -139,6 +140,9 @@ export default function Dashboard({
             case "Re-eval Invitation":
               stepIndex = 2;
               break;
+            case "IEP Teacher Checklist":
+              stepIndex = 3;
+              break;
             case "Re-eval Surveys Check":
               stepIndex = 4;
               break;
@@ -188,6 +192,9 @@ export default function Dashboard({
             case "IEP Invitation":
             case "IEP Invitation Follow-Up":
               stepIndex = 2;
+              break;
+            case "IEP Teacher Checklist":
+              stepIndex = 3;
               break;
             case "IEP Data Mining":
             case "IEP Transition Survey":
@@ -364,6 +371,34 @@ export default function Dashboard({
             updates: { iepInvitationResponseReceived: true },
             undoValues: { iepInvitationResponseReceived: false }
           };
+        case "IEP Teacher Checklist": {
+          if (studentOrScreening?.isReeval) {
+            return {
+              updates: {
+                iepPreVocDispatched: true,
+                iepTeacherChecklistSent: true,
+                reevalTeacherSurveyDispatched: true,
+                reevalTeacherSurveyReturned: true
+              },
+              undoValues: {
+                iepPreVocDispatched: !!studentOrScreening.iepPreVocDispatched,
+                iepTeacherChecklistSent: !!studentOrScreening.iepTeacherChecklistSent,
+                reevalTeacherSurveyDispatched: !!studentOrScreening.reevalTeacherSurveyDispatched,
+                reevalTeacherSurveyReturned: !!studentOrScreening.reevalTeacherSurveyReturned
+              }
+            };
+          }
+          return {
+            updates: {
+              iepPreVocDispatched: true,
+              iepTeacherChecklistSent: true
+            },
+            undoValues: {
+              iepPreVocDispatched: !!studentOrScreening?.iepPreVocDispatched,
+              iepTeacherChecklistSent: !!studentOrScreening?.iepTeacherChecklistSent
+            }
+          };
+        }
         case "IEP Data Mining":
           return {
             updates: { iepDataMiningCompleted: true },
@@ -602,6 +637,25 @@ export default function Dashboard({
           label: "Send IEP Team Invitation",
           desc: `Invitation sent on ${s.iepInvitationSentDate}.`,
           dueDate: s.iepInvitationSentDate,
+          daysRemaining: 0,
+          status: "completed",
+          isCompleted: true
+        });
+      }
+      const isTeacherChecklistDone = s.isReeval
+        ? (s.iepPreVocDispatched && s.iepTeacherChecklistSent && s.reevalTeacherSurveyReturned)
+        : (s.iepPreVocDispatched && s.iepTeacherChecklistSent);
+      if (isTeacherChecklistDone) {
+        list.push({
+          studentId: s.id,
+          studentName: s.name,
+          category: "Active",
+          type: "IEP Teacher Checklist",
+          label: "Teacher Checklist & Pre-Voc",
+          desc: s.isReeval
+            ? "Pre-Voc, teacher feedback checklist, and re-eval teacher survey completed."
+            : "Pre-Voc and general ed teacher feedback checklists dispatched.",
+          dueDate: s.iepMeetingDate || "",
           daysRemaining: 0,
           status: "completed",
           isCompleted: true
@@ -1462,6 +1516,24 @@ export default function Dashboard({
                 const animState = animatingTasks[taskKey];
                 const isTaskChecked = isCompleted || animState === "checked" || animState === "collapsing";
 
+                const teacherCheckStudent = timeline.type === "IEP Teacher Checklist"
+                  ? students.find(s => s.id === timeline.studentId)
+                  : null;
+                const teacherCheckItems = teacherCheckStudent
+                  ? [
+                      { key: "iepPreVocDispatched", label: "Pre-Voc", checked: !!teacherCheckStudent.iepPreVocDispatched },
+                      { key: "iepTeacherChecklistSent", label: "Teacher Checklist", checked: !!teacherCheckStudent.iepTeacherChecklistSent },
+                      ...(teacherCheckStudent.isReeval
+                        ? [
+                            { key: "reevalTeacherSurveyDispatched", label: "Survey Sent", checked: !!teacherCheckStudent.reevalTeacherSurveyDispatched },
+                            { key: "reevalTeacherSurveyReturned", label: "Survey Returned", checked: !!teacherCheckStudent.reevalTeacherSurveyReturned }
+                          ]
+                        : [])
+                    ]
+                  : [];
+                const teacherCheckedCount = teacherCheckItems.filter(item => item.checked).length;
+                const isPartialTeacherCheck = teacherCheckItems.length > 0 && teacherCheckedCount > 0 && !isTaskChecked;
+
                 return (
                   <div 
                     key={`${taskKey}-${idx}`} 
@@ -1470,9 +1542,20 @@ export default function Dashboard({
                     {interactiveChecklistMode && isCheckable && (
                       <div
                         className="timeline-card-checkbox"
+                        role="checkbox"
+                        tabIndex={0}
+                        aria-checked={isTaskChecked ? "true" : isPartialTeacherCheck ? "mixed" : "false"}
+                        aria-label={isTaskChecked ? `Completed: ${timeline.label}` : `Mark "${timeline.label}" complete`}
                         onClick={(e) => {
                           e.stopPropagation();
                           handleToggleTask(timeline);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === " " || e.key === "Enter") {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            handleToggleTask(timeline);
+                          }
                         }}
                         style={{
                           display: "flex",
@@ -1483,9 +1566,13 @@ export default function Dashboard({
                           borderRadius: "6px",
                           border: isTaskChecked 
                             ? "2px solid var(--accent-emerald)" 
+                            : isPartialTeacherCheck
+                            ? "2px solid var(--accent-purple)"
                             : "2px solid var(--border-color)",
                           backgroundColor: isTaskChecked 
                             ? "var(--accent-emerald)" 
+                            : isPartialTeacherCheck
+                            ? "rgba(139, 92, 246, 0.12)"
                             : "var(--bg-primary)",
                           cursor: "pointer",
                           marginTop: "2px",
@@ -1493,9 +1580,16 @@ export default function Dashboard({
                           transition: "all 0.15s ease",
                           boxShadow: isTaskChecked ? "0 2px 8px rgba(16, 185, 129, 0.4)" : "none"
                         }}
-                        title={isTaskChecked ? "Completed (Click to uncheck)" : `Mark "${timeline.label}" complete`}
+                        title={
+                          isTaskChecked
+                            ? "Completed (Click to uncheck)"
+                            : isPartialTeacherCheck
+                            ? `${teacherCheckedCount}/${teacherCheckItems.length} Teacher Check items done — click to mark all complete`
+                            : `Mark "${timeline.label}" complete`
+                        }
                       >
                         {isTaskChecked && <Check size={16} color="#ffffff" strokeWidth={3} className="checkmark-pop-icon" />}
+                        {!isTaskChecked && isPartialTeacherCheck && <Minus size={14} color="var(--accent-purple)" strokeWidth={3} />}
                       </div>
                     )}
 
@@ -1548,6 +1642,38 @@ export default function Dashboard({
                       <p className="timeline-step" style={{ color: isCompleted ? "var(--text-muted)" : "inherit" }}>
                         {timeline.desc}
                       </p>
+
+                      {teacherCheckStudent && !isRecentlyCompleted && (
+                        <div
+                          className="teacher-subcheck-row"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          {teacherCheckItems.map((item) => (
+                            <label
+                              key={item.key}
+                              className="teacher-subcheck-pill"
+                              title={`Toggle "${item.label}" (synced with IEP Caseload Timeline → Teacher Check)`}
+                            >
+                              <input
+                                type="checkbox"
+                                className="teacher-subcheck-input"
+                                checked={item.checked}
+                                onChange={(e) => {
+                                  const nextVal = e.target.checked;
+                                  store.updateStudent(teacherCheckStudent.id, { [item.key]: nextVal });
+                                  pushActivity(
+                                    `${nextVal ? "Checked" : "Unchecked"} "${item.label}" for ${timeline.studentName}.`
+                                  );
+                                }}
+                              />
+                              <span>{item.label}</span>
+                            </label>
+                          ))}
+                          <span className="teacher-subcheck-count">
+                            {teacherCheckedCount}/{teacherCheckItems.length}
+                          </span>
+                        </div>
+                      )}
 
                       <div className="timeline-meta">
                         <span><Calendar size={12} style={{ display: "inline", verticalAlign: "middle", marginRight: "4px" }} /> Due: {timeline.dueDate || "N/A"}</span>
@@ -1619,8 +1745,7 @@ export default function Dashboard({
                       )}
                       {!isCompleted && timeline.type === "IEP Finalization" && (
                         <button 
-                          className="nudge-btn"
-                          style={{ backgroundColor: "var(--accent-emerald)" }}
+                          className="nudge-btn nudge-btn-emerald"
                           onClick={() => {
                             const todayISO = getTodayISO();
                             store.completeIep(timeline.studentId, { finalizedDate: todayISO });
@@ -1634,8 +1759,7 @@ export default function Dashboard({
                       )}
                       {!isCompleted && timeline.type === "IEP Print Glance" && (
                         <button 
-                          className="nudge-btn"
-                          style={{ backgroundColor: "var(--accent-purple)" }}
+                          className="nudge-btn nudge-btn-purple"
                           onClick={() => {
                             store.updateStudent(timeline.studentId, { iepAtAGlancePrinted: true });
                             pushActivity(`Marked IEP At-A-Glance printed for ${timeline.studentName}.`);
@@ -1648,8 +1772,7 @@ export default function Dashboard({
                       )}
                       {!isCompleted && timeline.type === "IEP Friday Signatures" && (
                         <button 
-                          className="nudge-btn"
-                          style={{ backgroundColor: "var(--accent-purple)" }}
+                          className="nudge-btn nudge-btn-purple"
                           onClick={() => {
                             store.updateStudent(timeline.studentId, { iepAtAGlanceSignaturesCompleted: true });
                             pushActivity(`Collected At-A-Glance teacher signatures for ${timeline.studentName}.`);
@@ -1662,8 +1785,7 @@ export default function Dashboard({
                       )}
                       {!isCompleted && timeline.type === "IEP SPED File" && (
                         <button 
-                          className="nudge-btn"
-                          style={{ backgroundColor: "var(--accent-emerald)" }}
+                          className="nudge-btn nudge-btn-emerald"
                           onClick={() => {
                             store.updateStudent(timeline.studentId, { iepPhysicalFileCompleted: true });
                             pushActivity(`Archived physical SPED folder for ${timeline.studentName}.`);
@@ -1688,8 +1810,7 @@ export default function Dashboard({
                       )}
                       {!isCompleted && timeline.actionNeeded === "Follow Up Invite" && (
                         <button 
-                          className="nudge-btn"
-                          style={{ backgroundColor: "var(--accent-purple)" }}
+                          className="nudge-btn nudge-btn-purple"
                           onClick={() => {
                             const student = students.find(s => s.id === timeline.studentId);
                             if (student) handleFollowUpInvitation(student);
